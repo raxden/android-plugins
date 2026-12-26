@@ -45,7 +45,7 @@ The plugins use the Android Gradle Plugin (AGP) 9.1 API. They do not add AGP to 
 
 - The tests build small Android projects. You need an Android SDK (`ANDROID_HOME` or `local.properties`).
 - The plugin version is `pluginVersion` in `build.gradle.kts`.
-- CI (`.github/workflows/ci.yml`) runs `./gradlew build validatePlugins` on every pull request and push to `master`.
+- CI (`.github/workflows/ci.yml`) runs `./gradlew build validatePlugins` on every pull request and push to `master`, except when only `*.md` files or `docs/` change.
 - The code needs JDK 17.
 
 ## See also
