@@ -4,7 +4,7 @@ Two plugins set up `maven-publish` and `signing` for you.
 
 | Plugin id | Needs | Publication | Extension |
 | --- | --- | --- | --- |
-| `com.raxdenstudios.android-publish-library` | `com.android.library` | `release` (with sources and javadoc jars) | `publishLibrary` |
+| `com.raxdenstudios.android-publish-library` | `com.android.library` | `release` (with a sources jar) | `publishLibrary` |
 | `com.raxdenstudios.android-publish-library` | `org.jetbrains.kotlin.multiplatform` | `kotlinMultiplatform` and one per target (with sources jars) | `publishLibrary` |
 | `com.raxdenstudios.android-publish-platform` | `java-platform` | `platform` | `publishPlatform` |
 
@@ -54,7 +54,7 @@ The Kotlin plugin creates the publications: one for the root module (`kotlinMult
 - Apps depend on the root artifact. Gradle finds the right target.
 - Declare the targets in the build script. Targets added later, in an `afterEvaluate` block, may not be configured.
 - The sources jars are the ones from the Kotlin plugin.
-- There is no javadoc jar. Maven Central asks for one, but these libraries go to our own Maven repository.
+- No module type publishes a javadoc jar, not only Kotlin Multiplatform. Our own Maven repository does not need it. Maven Central would.
 
 ## Options
 

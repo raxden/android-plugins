@@ -6,6 +6,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.nio.file.Path
 import kotlin.test.assertContains
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -137,6 +138,27 @@ internal class PublishLibraryPluginTest {
         val published = fixture.localMavenDir.walkTopDown().filter { it.isFile }.toList()
         assertTrue(published.any { it.name == "commons-bom-1.2.3.pom" }, published.toString())
         assertTrue(published.none { it.extension == "asc" }, published.toString())
+    }
+
+    @Test
+    fun `Given an android library When publishing Then it has a sources jar and no javadoc jar`() {
+        setUpDefaultProject()
+
+        fixture.runner(
+            ":lib:publishToMavenLocal",
+            "-Dmaven.repo.local=${fixture.localMavenDir.absolutePath}",
+        ).build()
+
+        val published = fixture.localMavenDir.resolve("com/example/commons-core/1.2.3").list().orEmpty().toSet()
+        assertEquals(
+            setOf(
+                "commons-core-1.2.3.aar",
+                "commons-core-1.2.3-sources.jar",
+                "commons-core-1.2.3.module",
+                "commons-core-1.2.3.pom",
+            ),
+            published,
+        )
     }
 
     @Test
