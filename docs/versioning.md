@@ -6,7 +6,7 @@ Plugin id: `com.raxdenstudios.android-versioning`. It reads the version of a mod
 
 ```kotlin
 plugins {
-    id("com.android.application") // or com.android.library, java-platform
+    id("com.android.application") // or com.android.library, org.jetbrains.kotlin.multiplatform, java-platform
     id("com.raxdenstudios.android-versioning") version "<version>"
 }
 
@@ -22,6 +22,7 @@ The plugin works with these plugins. If none is applied, it only prints a warnin
 | `com.android.application` | Sets `versionName` and `versionCode` on every variant output. |
 | `com.android.dynamic-feature` | Adds the tasks only. The version comes from the base app. |
 | `com.android.library` | Sets `project.version` to the version name. |
+| `org.jetbrains.kotlin.multiplatform` | Sets `project.version` to the version name. Every target uses it. |
 | `java-platform` | Sets `project.version` to the version name. |
 
 ## The version file

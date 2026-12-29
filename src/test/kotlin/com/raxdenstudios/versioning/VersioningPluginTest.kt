@@ -267,6 +267,7 @@ class VersioningPluginTest {
         val result = GradleTestKit.runner(testProjectDir, ":empty:tasks").build()
 
         assertContains(result.output, "none of")
+        assertContains(result.output, "org.jetbrains.kotlin.multiplatform")
         assertContains(result.output, "versioning tasks are not registered")
     }
 

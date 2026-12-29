@@ -8,6 +8,12 @@ import org.gradle.api.publish.PublishingExtension
 import org.gradle.plugins.signing.SigningExtension
 import java.util.Properties
 
+/**
+ * ID of the Kotlin Multiplatform plugin. Modules are detected by this ID, so the Kotlin Gradle
+ * plugin is not needed on the classpath of these plugins.
+ */
+internal const val KOTLIN_MULTIPLATFORM_PLUGIN = "org.jetbrains.kotlin.multiplatform"
+
 fun Properties.getPropertyOrDefault(key: String, default: String): String =
     getProperty(key) ?: default
 

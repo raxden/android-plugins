@@ -5,12 +5,15 @@ plugins {
 
 // to publish -> gradlew publishPlugins
 
-val pluginVersion = "0.57.30"
+val pluginVersion = "0.58.0"
 
 group = "com.raxdenstudios"
 version = pluginVersion
 
 val agpDependency = "com.android.tools.build:gradle:9.1.0"
+
+// Only for the TestKit fixtures: the plugins detect Kotlin Multiplatform by plugin id.
+val kotlinDependency = "org.jetbrains.kotlin:kotlin-gradle-plugin:2.3.10"
 
 /*
  * AGP is applied by consumers, so it is compileOnly here to avoid forcing its version onto their
@@ -40,7 +43,7 @@ gradlePlugin {
             id = "com.raxdenstudios.android-publish-library"
             implementationClass = "com.raxdenstudios.publishing.PublishLibraryPlugin"
             displayName = "Gradle Publish Plugin"
-            description = "Gradle plugin to publish Android libraries to Maven Central."
+            description = "Gradle plugin to publish Android and Kotlin Multiplatform libraries to Maven."
             tags.set(listOf("publishing", "maven", "android", "library", "aar"))
             version = pluginVersion
         }
@@ -66,6 +69,7 @@ tasks.test {
 dependencies {
     compileOnly(agpDependency)
     testPluginClasspath(agpDependency)
+    testPluginClasspath(kotlinDependency)
 
     testImplementation(gradleTestKit())
     testImplementation(kotlin("test"))

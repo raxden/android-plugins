@@ -6,9 +6,14 @@ import org.gradle.api.Project
 import org.gradle.kotlin.dsl.configure
 
 /**
- * Publishes the `release` variant of an Android library (`com.android.library`) to Maven, with
- * sources and javadoc jars. Plugin order does not matter; `com.android.library` must be applied
- * to the same project, otherwise evaluation fails.
+ * Publishes a library module to Maven. `com.android.library` or
+ * `org.jetbrains.kotlin.multiplatform` must be applied to the same project, otherwise evaluation
+ * fails. Plugin order does not matter.
+ *
+ * - Android library: publishes the `release` variant, with sources and javadoc jars.
+ * - Kotlin Multiplatform: configures the publications of the Kotlin plugin, the root one and one per
+ *   target. The artifactId names the root artifact and each target adds its suffix (`my-library`,
+ *   `my-library-android`, `my-library-iosarm64`). There is no javadoc jar.
  *
  * Configure the publication with the `publishLibrary` extension (see [PublishExtension]).
  *
@@ -17,7 +22,7 @@ import org.gradle.kotlin.dsl.configure
  * ```kotlin
  * // build.gradle.kts of the library module
  * plugins {
- *     id("com.android.library")
+ *     id("com.android.library") // or id("org.jetbrains.kotlin.multiplatform")
  *     id("com.raxdenstudios.android-publish-library")
  * }
  * ```
@@ -56,6 +61,7 @@ open class PublishLibraryPlugin : AbstractPublishPlugin() {
     override val requiredPluginId = ANDROID_LIBRARY_PLUGIN_ID
     override val componentName = RELEASE_COMPONENT_NAME
     override val publicationName = PUBLICATION_NAME
+    override val supportsKotlinMultiplatform = true
 
     override fun Project.onRequiredPluginApplied() {
         extensions.configure<LibraryExtension> {

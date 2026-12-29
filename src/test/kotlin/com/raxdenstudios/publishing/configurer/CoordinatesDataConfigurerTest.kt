@@ -47,6 +47,16 @@ internal class CoordinatesDataConfigurerTest {
     }
 
     @Test
+    fun `Given no Kotlin Multiplatform and a suffixed artifactId When configuring Then no suffix is kept`() {
+        fixture.project.group = "com.project"
+        fixture.project.version = "1.0.0"
+        fixture.extension.coordinates.set(Coordinates("", "commons-core", ""))
+        val publication = fixture.publication().apply { artifactId = "commons-jvm" }
+
+        assertEquals("commons-core", configure(publication).artifactId)
+    }
+
+    @Test
     fun `Given a project version object When configuring Then its toString is used`() {
         fixture.project.group = "com.project"
         fixture.project.version = object {

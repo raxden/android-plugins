@@ -6,8 +6,8 @@ Gradle plugins shared by the RaxdenStudios Android projects (`android-commons`, 
 
 | Plugin id | Applies with | What it does | Page |
 | --- | --- | --- | --- |
-| `com.raxdenstudios.android-versioning` | `com.android.application`, `com.android.dynamic-feature`, `com.android.library`, `java-platform` | Reads the version from `version.properties`. Adds tasks to show and raise it. | [Versioning](docs/versioning.md) |
-| `com.raxdenstudios.android-publish-library` | `com.android.library` | Sets up `maven-publish` and `signing` for the `release` variant. | [Publishing](docs/publishing.md) |
+| `com.raxdenstudios.android-versioning` | `com.android.application`, `com.android.dynamic-feature`, `com.android.library`, `org.jetbrains.kotlin.multiplatform`, `java-platform` | Reads the version from `version.properties`. Adds tasks to show and raise it. | [Versioning](docs/versioning.md) |
+| `com.raxdenstudios.android-publish-library` | `com.android.library` or `org.jetbrains.kotlin.multiplatform` | Sets up `maven-publish` and `signing` for the `release` variant, or for the root and every target of a Kotlin Multiplatform module. | [Publishing](docs/publishing.md) |
 | `com.raxdenstudios.android-publish-platform` | `java-platform` | Sets up `maven-publish` and `signing` for a BOM (bill of materials). | [Publishing](docs/publishing.md) |
 
 ## Apply a plugin
