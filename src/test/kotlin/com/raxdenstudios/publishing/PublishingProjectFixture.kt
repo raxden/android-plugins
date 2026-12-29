@@ -41,6 +41,82 @@ internal class PublishingProjectFixture(private val root: Path) {
         }
     }
 
+    fun moduleDir(module: String): File = root.resolve(module).toFile()
+
+    /**
+     * Writes settings and root files for the Kotlin Multiplatform [modules]. The Kotlin compiler runs
+     * inside the build process, so no Kotlin daemon is left behind, and Kotlin/Native points to a
+     * directory of the test project: tests must never compile for iOS, which downloads it.
+     */
+    fun writeKmpSettings(vararg modules: String = arrayOf("lib")) {
+        val sdkDir = androidSdkDir()
+        assumeTrue(sdkDir != null, "Android SDK not found (set ANDROID_HOME or ANDROID_SDK_ROOT): skipping.")
+        write(
+            "settings.gradle.kts",
+            """
+            rootProject.name = "sample"
+            dependencyResolutionManagement {
+                repositories {
+                    google()
+                    mavenCentral()
+                }
+            }
+            ${modules.joinToString("\n") { module -> "include(\":$module\")" }}
+            """.trimIndent()
+        )
+        write("build.gradle.kts", "")
+        write("local.properties", "sdk.dir=$sdkDir")
+        write(
+            "gradle.properties",
+            """
+            android.useAndroidX=true
+            kotlin.compiler.execution.strategy=in-process
+            konan.data.dir=${root.resolve("konan")}
+            """.trimIndent()
+        )
+    }
+
+    /**
+     * Writes a Kotlin Multiplatform [module] with an Android target and the [targets] declarations,
+     * one source file in `commonMain` and a `printPublications` task.
+     */
+    fun writeKmpLibrary(
+        module: String = "lib",
+        pluginsBlock: String = KMP_LIBRARY_PLUGINS,
+        publishBlock: String = DEFAULT_LIBRARY_PUBLISH,
+        targets: String = KMP_TARGETS,
+        projectConfig: String = "",
+    ) {
+        write(
+            "$module/build.gradle.kts",
+            """
+            import com.raxdenstudios.publishing.model.*
+            import com.raxdenstudios.publishing.model.Credentials
+            import com.raxdenstudios.publishing.model.Repository
+
+            plugins {
+            $pluginsBlock
+            }
+
+            $projectConfig
+
+            kotlin {
+                android {
+                    namespace = "com.example.$module"
+                    compileSdk = 34
+                    minSdk = 24
+                }
+                $targets
+            }
+
+            $publishBlock
+
+            $PRINT_PUBLICATIONS_TASK
+            """.trimIndent()
+        )
+        write("$module/src/commonMain/kotlin/${module.replaceFirstChar(Char::uppercase)}.kt", "class ${module.replaceFirstChar(Char::uppercase)}\n")
+    }
+
     /** Writes [content] to [relativePath] below the project root. */
     fun writeFile(relativePath: String, content: String): File {
         write(relativePath, content)
@@ -144,6 +220,29 @@ internal class PublishingProjectFixture(private val root: Path) {
     id("com.android.library")
     id("com.raxdenstudios.android-publish-library")
 """
+
+        const val KMP_LIBRARY_PLUGINS = """
+    id("org.jetbrains.kotlin.multiplatform")
+    id("com.android.kotlin.multiplatform.library")
+    id("com.raxdenstudios.android-publish-library")
+"""
+
+        /** Targets declared next to Android. Only for configuration level checks of iOS. */
+        const val KMP_TARGETS = """jvm()
+                iosArm64("iosarm64")"""
+
+        /** Targets that can be compiled on any host. */
+        const val KMP_JVM_TARGETS = "jvm()"
+
+        private val PRINT_PUBLICATIONS_TASK = """
+            tasks.register("printPublications") {
+                doLast {
+                    project.extensions.getByType(org.gradle.api.publish.PublishingExtension::class.java)
+                        .publications.withType(org.gradle.api.publish.maven.MavenPublication::class.java)
+                        .forEach { println("PUB|${'$'}{project.path}|${'$'}{it.name}|${'$'}{it.groupId}:${'$'}{it.artifactId}:${'$'}{it.version}") }
+                }
+            }
+        """.trimIndent()
 
         val DEFAULT_LIBRARY_PUBLISH = """
             group = "com.example"

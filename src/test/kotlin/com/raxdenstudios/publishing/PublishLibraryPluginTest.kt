@@ -173,7 +173,10 @@ internal class PublishLibraryPluginTest {
 
         val result = fixture.runner(":lib:tasks").buildAndFail()
 
-        assertContains(result.output, "requires plugin 'com.android.library'")
+        assertContains(
+            result.output,
+            "requires plugin 'com.android.library' or 'org.jetbrains.kotlin.multiplatform'"
+        )
     }
 
     @Test
@@ -263,7 +266,11 @@ internal class PublishLibraryPluginTest {
 
         val result = fixture.runner(":bom:tasks").buildAndFail()
 
-        assertContains(result.output, "requires plugin 'java-platform'")
+        assertContains(
+            result.output,
+            "Plugin 'com.raxdenstudios.android-publish-platform' requires plugin 'java-platform' to be " +
+                "applied to project ':bom'."
+        )
     }
 
     @Test

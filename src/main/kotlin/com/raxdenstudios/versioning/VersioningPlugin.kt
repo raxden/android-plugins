@@ -1,6 +1,7 @@
 package com.raxdenstudios.versioning
 
 import com.android.build.api.variant.ApplicationAndroidComponentsExtension
+import com.raxdenstudios.KOTLIN_MULTIPLATFORM_PLUGIN
 import com.raxdenstudios.versioning.extension.VersioningExtension
 import com.raxdenstudios.versioning.version.LazyProjectVersion
 import com.raxdenstudios.versioning.version.Version
@@ -17,7 +18,8 @@ import org.gradle.api.provider.Provider
  *
  * - `com.android.application`: sets `versionName` and `versionCode` on every output variant.
  * - `com.android.dynamic-feature`: registers the tasks only, the version comes from the base app.
- * - `com.android.library` and `java-platform`: sets `project.version` to the version name.
+ * - `com.android.library`, `org.jetbrains.kotlin.multiplatform` and `java-platform`: sets
+ *   `project.version` to the version name.
  *
  * The plugin registers `showVersionInfo`, `getVersion` and the `increase{Major,Minor,Patch,Dev}Version`
  * tasks, grouped under `versioning`.
@@ -50,8 +52,13 @@ class VersioningPlugin : Plugin<Project> {
         private const val DYNAMIC_FEATURE_PLUGIN = "com.android.dynamic-feature"
         private const val LIBRARY_PLUGIN = "com.android.library"
         private const val JAVA_PLATFORM_PLUGIN = "java-platform"
-        private val SUPPORTED_PLUGINS =
-            listOf(APPLICATION_PLUGIN, DYNAMIC_FEATURE_PLUGIN, LIBRARY_PLUGIN, JAVA_PLATFORM_PLUGIN)
+        private val SUPPORTED_PLUGINS = listOf(
+            APPLICATION_PLUGIN,
+            DYNAMIC_FEATURE_PLUGIN,
+            LIBRARY_PLUGIN,
+            KOTLIN_MULTIPLATFORM_PLUGIN,
+            JAVA_PLATFORM_PLUGIN,
+        )
     }
 
     override fun apply(project: Project) {
@@ -68,13 +75,11 @@ class VersioningPlugin : Plugin<Project> {
             // Dynamic feature modules don't own versionName/versionCode: they come from the base app.
             tasks.register(VersioningKind.APP)
         }
-        project.pluginManager.withPlugin(LIBRARY_PLUGIN) {
-            tasks.register(VersioningKind.LIBRARY)
-            project.version = LazyProjectVersion(version.map { it.versionName })
-        }
-        project.pluginManager.withPlugin(JAVA_PLATFORM_PLUGIN) {
-            tasks.register(VersioningKind.LIBRARY)
-            project.version = LazyProjectVersion(version.map { it.versionName })
+        listOf(LIBRARY_PLUGIN, KOTLIN_MULTIPLATFORM_PLUGIN, JAVA_PLATFORM_PLUGIN).forEach { plugin ->
+            project.pluginManager.withPlugin(plugin) {
+                tasks.register(VersioningKind.LIBRARY)
+                project.version = LazyProjectVersion(version.map { it.versionName })
+            }
         }
         project.afterEvaluate { warnIfUnsupported() }
     }

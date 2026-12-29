@@ -5,6 +5,7 @@ Two plugins set up `maven-publish` and `signing` for you.
 | Plugin id | Needs | Publication | Extension |
 | --- | --- | --- | --- |
 | `com.raxdenstudios.android-publish-library` | `com.android.library` | `release` (with sources and javadoc jars) | `publishLibrary` |
+| `com.raxdenstudios.android-publish-library` | `org.jetbrains.kotlin.multiplatform` | `kotlinMultiplatform` and one per target (with sources jars) | `publishLibrary` |
 | `com.raxdenstudios.android-publish-platform` | `java-platform` | `platform` | `publishPlatform` |
 
 If the needed plugin is missing, the build fails when it is evaluated. The order of the plugins does not matter.
@@ -32,6 +33,29 @@ publishLibrary { // use publishPlatform { ... } for a BOM
 
 The `versioning` plugin is optional. It gives the default version. Without it, set `version` in the project or in `coordinates`.
 
+## Kotlin Multiplatform modules
+
+Use the same plugin and the same `publishLibrary` block. Only the module plugins change:
+
+```kotlin
+plugins {
+    id("org.jetbrains.kotlin.multiplatform")
+    id("com.android.kotlin.multiplatform.library")
+    id("com.raxdenstudios.android-versioning") version "<version>"
+    id("com.raxdenstudios.android-publish-library") version "<version>"
+}
+```
+
+The Kotlin plugin creates the publications: one for the root module (`kotlinMultiplatform`) and one for each target. This plugin sets the coordinates, the POM and the signing of all of them. It does not add the `release` publication.
+
+- `artifactId` is the name of the root artifact. Each target adds the suffix from the Kotlin plugin. For `commons-core` you get `commons-core`, `commons-core-android`, `commons-core-iosarm64` and so on.
+- `groupId`, `version` and the POM options are the same for all of them.
+- Do not change the `artifactId` of the publications by hand. The plugin builds it from the names that Kotlin sets.
+- Apps depend on the root artifact. Gradle finds the right target.
+- Declare the targets in the build script. Targets added later, in an `afterEvaluate` block, may not be configured.
+- The sources jars are the ones from the Kotlin plugin.
+- There is no javadoc jar. Maven Central asks for one, but these libraries go to our own Maven repository.
+
 ## Options
 
 Both extensions have the same options. Blank values use the default.
@@ -49,7 +73,7 @@ Both extensions have the same options. Blank values use the default.
 
 - A missing group or version fails the build.
 - Values in `pom` win over the options above. The options win over project data.
-- If something required is missing, the POM task fails (`generatePomFileFor<Publication>Publication`). The message lists what to fix. Builds that do not publish are not affected.
+- If something required is missing, the POM task fails (`generatePomFileFor<Publication>Publication`). In a Kotlin Multiplatform module this is true for every publication. The message lists what to fix. Builds that do not publish are not affected.
 - Values are final after the plugin reads them. Set them in the extension block.
 
 ### SCM block

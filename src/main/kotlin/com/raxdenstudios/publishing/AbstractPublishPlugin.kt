@@ -1,7 +1,9 @@
 package com.raxdenstudios.publishing
 
+import com.raxdenstudios.KOTLIN_MULTIPLATFORM_PLUGIN
 import com.raxdenstudios.checkPlugin
 import com.raxdenstudios.getOrCreateExtension
+import com.raxdenstudios.hasPlugin
 import com.raxdenstudios.publishing.configurer.CoordinatesDataConfigurer
 import com.raxdenstudios.publishing.configurer.PomDataConfigurer
 import com.raxdenstudios.publishing.configurer.PomValidationConfigurer
@@ -22,6 +24,10 @@ import org.gradle.plugins.signing.SigningExtension
  * Shared setup of the publish plugins: applies `maven-publish` and `signing`, creates the
  * [PublishExtension] and publishes [componentName] as [publicationName] once [requiredPluginId]
  * is applied (before or after this plugin).
+ *
+ * When [supportsKotlinMultiplatform] is `true` and the module applies Kotlin Multiplatform, the
+ * Kotlin plugin already creates one publication for the root module and one per target. Nothing is
+ * registered then: all of those publications are configured instead.
  *
  * Coordinates, POM, repository and signing are configured after the build script is evaluated,
  * because the APIs they feed are not lazy and must see the values set in the extension block.
@@ -48,6 +54,12 @@ abstract class AbstractPublishPlugin : Plugin<Project> {
      */
     protected abstract val publicationName: String
 
+    /**
+     * Whether a Kotlin Multiplatform module is accepted instead of [requiredPluginId]. `false` by
+     * default.
+     */
+    protected open val supportsKotlinMultiplatform: Boolean = false
+
     /** Called once [requiredPluginId] has been applied. */
     protected open fun Project.onRequiredPluginApplied() = Unit
 
@@ -64,7 +76,7 @@ abstract class AbstractPublishPlugin : Plugin<Project> {
         afterEvaluate {
             if (state.failure != null) return@afterEvaluate
 
-            checkPlugin(plugin = requiredPluginId, requiredBy = pluginId)
+            checkRequiredPlugin()
             configurePublicationData()
             RepositoryDataConfigurer(project, extensionName).configure(publishing)
             SigningDataConfigurer(project, extensionName).configure(extensions.getByType<SigningExtension>())
@@ -74,10 +86,22 @@ abstract class AbstractPublishPlugin : Plugin<Project> {
     private val Project.publishing: PublishingExtension
         get() = extensions.getByType<PublishingExtension>()
 
+    private val Project.isKotlinMultiplatformModule: Boolean
+        get() = supportsKotlinMultiplatform && hasPlugin(KOTLIN_MULTIPLATFORM_PLUGIN)
+
+    private fun Project.checkRequiredPlugin() {
+        if (isKotlinMultiplatformModule) return
+
+        val alternative = if (supportsKotlinMultiplatform) " or '$KOTLIN_MULTIPLATFORM_PLUGIN'" else ""
+        checkPlugin(plugin = requiredPluginId, requiredBy = pluginId) {
+            "Plugin '$pluginId' requires plugin '$requiredPluginId'$alternative to be applied to project '$path'."
+        }
+    }
+
     private fun Project.registerPublication() {
         components.matching { component -> component.name == componentName }.all {
             val component = this
-            if (publicationName !in publishing.publications.names) {
+            if (!isKotlinMultiplatformModule && publicationName !in publishing.publications.names) {
                 publishing.publications.register<MavenPublication>(publicationName) {
                     from(component)
                 }
@@ -88,14 +112,27 @@ abstract class AbstractPublishPlugin : Plugin<Project> {
     private fun Project.configurePublicationData() {
         val coordinatesConfigurer = CoordinatesDataConfigurer(project, extensionName)
         val pomConfigurer = PomDataConfigurer(project, extensionName)
-        PomValidationConfigurer(path, publicationName, pomConfigurer.problems()).configure(tasks)
+        val publicationNames = publicationNames()
+        val problems = pomConfigurer.problems()
+        publicationNames.forEach { name -> PomValidationConfigurer(path, name, problems).configure(tasks) }
         publishing.publications.withType<MavenPublication>()
-            .matching { publication -> publication.name == publicationName }
+            .matching { publication -> publication.name in publicationNames }
             .configureEach {
                 coordinatesConfigurer.configure(this)
                 pomConfigurer.configure(this)
             }
     }
+
+    /**
+     * Publications to configure. The Kotlin plugin creates its own when each target is declared, so
+     * they all exist, with their final suffix, once the build script is evaluated.
+     */
+    private fun Project.publicationNames(): Set<String> =
+        if (isKotlinMultiplatformModule) {
+            publishing.publications.withType<MavenPublication>().names.toSet()
+        } else {
+            setOf(publicationName)
+        }
 
     private companion object {
         const val MAVEN_PUBLISH_PLUGIN_ID = "maven-publish"
