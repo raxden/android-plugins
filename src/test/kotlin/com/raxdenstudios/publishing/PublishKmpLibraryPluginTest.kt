@@ -2,11 +2,14 @@ package com.raxdenstudios.publishing
 
 import com.raxdenstudios.publishing.PublishingProjectFixture.Companion.DEFAULT_LIBRARY_PUBLISH
 import com.raxdenstudios.publishing.PublishingProjectFixture.Companion.KMP_JVM_TARGETS
+import com.raxdenstudios.publishing.PublishingProjectFixture.Host
 import groovy.json.JsonSlurper
 import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.TaskOutcome
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import java.io.File
 import java.nio.file.Path
 import kotlin.test.assertContains
@@ -17,14 +20,17 @@ import kotlin.test.assertTrue
 
 /**
  * TestKit tests of the publish plugin on Kotlin Multiplatform modules. iOS is only checked at
- * configuration and publication level: nothing is compiled with Kotlin/Native.
+ * configuration and publication level: nothing is compiled with Kotlin/Native. The tests with an iOS
+ * target also run as if the host was Linux, where Kotlin creates the iOS publication later.
  */
 internal class PublishKmpLibraryPluginTest {
 
     @TempDir
     lateinit var projectDir: Path
 
-    private val fixture by lazy { PublishingProjectFixture(projectDir) }
+    private var host = Host.CURRENT
+
+    private val fixture by lazy { PublishingProjectFixture(projectDir, host) }
 
     private val key by lazy { PgpTestKey.generate() }
 
@@ -46,6 +52,11 @@ internal class PublishKmpLibraryPluginTest {
 
     private val defaultArtifactPublish =
         DEFAULT_LIBRARY_PUBLISH.replace("""coordinates = Coordinates.default.copy(artifactId = "commons-core")""", "")
+
+    /** Call it before the first use of [fixture]. */
+    private fun useHost(host: Host) {
+        this.host = host
+    }
 
     /** Coordinates of the publications of [module], by publication name. */
     private fun BuildResult.coordinatesOf(module: String): Map<String, String> =
@@ -97,8 +108,10 @@ internal class PublishKmpLibraryPluginTest {
 
     private val mavenLocalArgument get() = "-Dmaven.repo.local=${fixture.localMavenDir.absolutePath}"
 
-    @Test
-    fun `Given both plugin orders, with and without artifactId When configuring Then each target keeps its suffix`() {
+    @ParameterizedTest
+    @EnumSource
+    fun `Given both plugin orders, with and without artifactId When configuring Then each target keeps its suffix`(host: Host) {
+        useHost(host)
         fixture.writeKmpSettings("lib", "core", "ui", "net")
         fixture.writeKmpLibrary("lib", pluginsBlock = kotlinFirst)
         fixture.writeKmpLibrary("core", pluginsBlock = publishFirst)
@@ -121,8 +134,10 @@ internal class PublishKmpLibraryPluginTest {
         assertFalse(result.output.contains("ReleasePublication"), result.output)
     }
 
-    @Test
-    fun `Given a configured KMP library When generating the poms Then every publication has the full data`() {
+    @ParameterizedTest
+    @EnumSource
+    fun `Given a configured KMP library When generating the poms Then every publication has the full data`(host: Host) {
+        useHost(host)
         fixture.writeKmpSettings()
         fixture.writeKmpLibrary()
 
@@ -145,11 +160,16 @@ internal class PublishKmpLibraryPluginTest {
                 "<connection>scm:git:https://github.com/raxden/android-commons.git</connection>",
                 "<developerConnection>scm:git:ssh://git@github.com/raxden/android-commons.git</developerConnection>",
             ).forEach { expected -> assertContains(pom, expected, message = "$publication pom") }
+            listOf("<license>", "<developer>", "<scm>").forEach { block ->
+                assertEquals(1, pom.split(block).size - 1, "$block in the $publication pom")
+            }
         }
     }
 
-    @Test
-    fun `Given a dependency between KMP modules When generating the metadata Then links use the final names`() {
+    @ParameterizedTest
+    @EnumSource
+    fun `Given a dependency between KMP modules When generating the metadata Then links use the final names`(host: Host) {
+        useHost(host)
         fixture.writeKmpSettings("lib", "ui")
         fixture.writeKmpLibrary()
         fixture.writeKmpLibrary(
@@ -199,16 +219,20 @@ internal class PublishKmpLibraryPluginTest {
         }
     }
 
-    @Test
-    fun `Given no url When generating the poms Then every publication fails`() {
+    @ParameterizedTest
+    @EnumSource
+    fun `Given no url When generating the poms Then every publication fails`(host: Host) {
+        useHost(host)
         assertEveryPomFails(
             publishBlock = DEFAULT_LIBRARY_PUBLISH.replace("""url = "https://github.com/raxden/android-commons"""", ""),
             problem = "'url' is required",
         )
     }
 
-    @Test
-    fun `Given no developer When generating the poms Then every publication fails`() {
+    @ParameterizedTest
+    @EnumSource
+    fun `Given no developer When generating the poms Then every publication fails`(host: Host) {
+        useHost(host)
         assertEveryPomFails(
             publishBlock = DEFAULT_LIBRARY_PUBLISH.replace(
                 """developer = Developer(id = "raxden", name = "Dev", email = "dev@example.com")""",
@@ -268,8 +292,10 @@ internal class PublishKmpLibraryPluginTest {
         }
     }
 
-    @Test
-    fun `Given an iOS target and signing keys When planning the publish Then its publication is signed too`() {
+    @ParameterizedTest
+    @EnumSource
+    fun `Given an iOS target and signing keys When planning the publish Then its publication is signed too`(host: Host) {
+        useHost(host)
         fixture.writeKmpSettings()
         fixture.writeKmpLibrary(publishBlock = withCustomRepository())
 

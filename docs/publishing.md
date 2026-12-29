@@ -52,7 +52,7 @@ The Kotlin plugin creates the publications: one for the root module (`kotlinMult
 - `groupId`, `version` and the POM options are the same for all of them.
 - Do not change the `artifactId` of the publications by hand. The plugin builds it from the names that Kotlin sets.
 - Apps depend on the root artifact. Gradle finds the right target.
-- Declare the targets in the build script. Targets added later, in an `afterEvaluate` block, may not be configured.
+- iOS targets can be published from macOS or Linux. On Linux, Kotlin compiles them with cross-compilation. This does not work for a target with cinterop, or with `kotlin.native.enableKlibsCrossCompilation=false`: Kotlin then leaves that target out, so publish from macOS.
 - The sources jars are the ones from the Kotlin plugin.
 - No module type publishes a javadoc jar, not only Kotlin Multiplatform. Our own Maven repository does not need it. Maven Central would.
 

@@ -15,7 +15,8 @@ import org.gradle.api.publish.maven.MavenPublication
  * each target keeps the suffix set by the Kotlin plugin (`commons-core-android`).
  *
  * Must run once the build script has been evaluated, because [MavenPublication] coordinates are
- * plain (non-lazy) values.
+ * plain (non-lazy) values. The publication of a Kotlin target must already have the artifactId set
+ * by the Kotlin plugin.
  */
 class CoordinatesDataConfigurer(
     private val project: Project,
