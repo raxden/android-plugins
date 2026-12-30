@@ -27,7 +27,8 @@ import org.gradle.plugins.signing.SigningExtension
  *
  * When [supportsKotlinMultiplatform] is `true` and the module applies Kotlin Multiplatform, the
  * Kotlin plugin already creates one publication for the root module and one per target. Nothing is
- * registered then: all of those publications are configured instead.
+ * registered then: all of those publications are configured instead, also the ones that Kotlin
+ * creates after the build script is evaluated.
  *
  * Coordinates, POM, repository and signing are configured after the build script is evaluated,
  * because the APIs they feed are not lazy and must see the values set in the extension block.
@@ -112,27 +113,43 @@ abstract class AbstractPublishPlugin : Plugin<Project> {
     private fun Project.configurePublicationData() {
         val coordinatesConfigurer = CoordinatesDataConfigurer(project, extensionName)
         val pomConfigurer = PomDataConfigurer(project, extensionName)
-        val publicationNames = publicationNames()
         val problems = pomConfigurer.problems()
-        publicationNames.forEach { name -> PomValidationConfigurer(path, name, problems).configure(tasks) }
-        publishing.publications.withType<MavenPublication>()
-            .matching { publication -> publication.name in publicationNames }
-            .configureEach {
-                coordinatesConfigurer.configure(this)
-                pomConfigurer.configure(this)
+        val configurePublication = { publication: MavenPublication ->
+            coordinatesConfigurer.configure(publication)
+            pomConfigurer.configure(publication)
+        }
+
+        if (isKotlinMultiplatformModule) {
+            allKotlinPublications { publication ->
+                PomValidationConfigurer(path, publication.name, problems).configure(tasks)
+                configurePublication(publication)
             }
+        } else {
+            PomValidationConfigurer(path, publicationName, problems).configure(tasks)
+            publishing.publications.withType<MavenPublication>()
+                .matching { publication -> publication.name == publicationName }
+                .configureEach { configurePublication(this) }
+        }
     }
 
     /**
-     * Publications to configure. The Kotlin plugin creates its own when each target is declared, so
-     * they all exist, with their final suffix, once the build script is evaluated.
+     * Runs [configure] once for each publication of a Kotlin Multiplatform module, when the Kotlin
+     * plugin has already set its artifactId.
+     *
+     * Most publications exist when the build script is evaluated. The ones of targets that the host
+     * cannot build natively (iOS on Linux) do not: Kotlin creates them in a later evaluation step, once
+     * it knows that they can be cross-compiled, and sets their artifactId after adding them to the
+     * container. A nested `afterEvaluate` runs right after that step, and still before
+     * `projectsEvaluated`, when other projects can read the coordinates.
      */
-    private fun Project.publicationNames(): Set<String> =
-        if (isKotlinMultiplatformModule) {
-            publishing.publications.withType<MavenPublication>().names.toSet()
-        } else {
-            setOf(publicationName)
+    private fun Project.allKotlinPublications(configure: (MavenPublication) -> Unit) {
+        val publications = publishing.publications.withType<MavenPublication>()
+        val named = publications.toSet()
+        publications.all {
+            val publication = this
+            if (publication in named) configure(publication) else afterEvaluate { configure(publication) }
         }
+    }
 
     private companion object {
         const val MAVEN_PUBLISH_PLUGIN_ID = "maven-publish"

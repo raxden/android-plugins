@@ -10,10 +10,12 @@ import org.gradle.kotlin.dsl.configure
  * `org.jetbrains.kotlin.multiplatform` must be applied to the same project, otherwise evaluation
  * fails. Plugin order does not matter.
  *
- * - Android library: publishes the `release` variant, with sources and javadoc jars.
+ * - Android library: publishes the `release` variant, with a sources jar.
  * - Kotlin Multiplatform: configures the publications of the Kotlin plugin, the root one and one per
  *   target. The artifactId names the root artifact and each target adds its suffix (`my-library`,
- *   `my-library-android`, `my-library-iosarm64`). There is no javadoc jar.
+ *   `my-library-android`, `my-library-iosarm64`).
+ *
+ * No javadoc jar is published.
  *
  * Configure the publication with the `publishLibrary` extension (see [PublishExtension]).
  *

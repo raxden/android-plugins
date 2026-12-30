@@ -6,8 +6,24 @@ import org.junit.jupiter.api.Assumptions.assumeTrue
 import java.io.File
 import java.nio.file.Path
 
-/** Builds throwaway multi-module projects (Android library + java-platform) for TestKit tests. */
-internal class PublishingProjectFixture(private val root: Path) {
+/**
+ * Builds throwaway multi-module projects (Android library + java-platform) for TestKit tests.
+ * [host] is the operating system that the Kotlin plugin sees.
+ */
+internal class PublishingProjectFixture(
+    private val root: Path,
+    private val host: Host = Host.CURRENT,
+) {
+
+    /**
+     * Host of the build. The Kotlin plugin finds it in system properties, so [LINUX] makes any machine
+     * follow the path of a host that cannot build iOS natively. Only for configuration, POM and
+     * metadata tasks: real tools of the simulated host cannot run.
+     */
+    enum class Host(val arguments: List<String>) {
+        CURRENT(emptyList()),
+        LINUX(listOf("-Dos.name=Linux", "-Dos.arch=amd64")),
+    }
 
     val libDir: File get() = root.resolve("lib").toFile()
     val bomDir: File get() = root.resolve("bom").toFile()
@@ -184,7 +200,8 @@ internal class PublishingProjectFixture(private val root: Path) {
         runner(configurationCache = true, *arguments)
 
     private fun runner(configurationCache: Boolean, vararg arguments: String): GradleRunner {
-        val environment = System.getenv().filterKeys { key -> key !in SECRET_KEYS }
+        val environment = System.getenv().filterKeys { key -> key !in SECRET_KEYS && key !in ANDROID_HOME_KEYS } +
+            ("ANDROID_USER_HOME" to androidUserHome().path)
         // The user's gradle.properties may define real keys: command line values win. A key the
         // test passes itself is not blanked, since an empty -P value would still count as present.
         val blanking = SECRET_KEYS
@@ -193,6 +210,7 @@ internal class PublishingProjectFixture(private val root: Path) {
         return GradleTestKit.runner(
             root,
             *arguments,
+            *host.arguments.toTypedArray(),
             if (configurationCache) "--configuration-cache" else "--no-configuration-cache",
             "--stacktrace",
             *blanking.toTypedArray(),
@@ -205,6 +223,14 @@ internal class PublishingProjectFixture(private val root: Path) {
         file.writeText(content)
     }
 
+    /**
+     * Android preferences folder of the test project, so builds do not depend on the one of the machine.
+     * AGP creates its `cache` folder during the first build, and the configuration cache tracks it: it
+     * has to exist before, or the second build cannot reuse the entry.
+     */
+    private fun androidUserHome(): File =
+        root.resolve("android-user-home").toFile().also { home -> home.resolve("cache").mkdirs() }
+
     private fun androidSdkDir(): String? = listOfNotNull(
         System.getenv("ANDROID_HOME"),
         System.getenv("ANDROID_SDK_ROOT"),
@@ -215,6 +241,9 @@ internal class PublishingProjectFixture(private val root: Path) {
     companion object {
         private val SECRET_KEYS =
             listOf("SIGNING_KEY", "SIGNING_KEY_ID", "SIGNING_PASSWORD", "OSSRH_USERNAME", "OSSRH_PASSWORD")
+
+        /** Every variable that sets the Android preferences folder: AGP fails if they do not agree. */
+        private val ANDROID_HOME_KEYS = listOf("ANDROID_USER_HOME", "ANDROID_PREFS_ROOT", "ANDROID_SDK_HOME")
 
         const val LIBRARY_PLUGINS = """
     id("com.android.library")
